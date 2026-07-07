@@ -1,4 +1,4 @@
-function getSPPHoldings(oclc, SPP) {
+function getSPPHoldings(oclc, SPP, ATYPE) {
     // https://developers.google.com/apps-script/reference/url-fetch/url-fetch-app
     let ui = SpreadsheetApp.getUi();
     let numberSPPHoldings = 0 ;
@@ -9,8 +9,11 @@ function getSPPHoldings(oclc, SPP) {
       getApiService();
     }
    // should try/except this
-     if (apiService.hasAccess()) { //      
-      var url = OCLCurl + 'retained-holdings?oclcNumber=' + oclc + '&spProgram=' + SPP ;
+     if (apiService.hasAccess()) { // 
+        if (ATYPE == "metadata")
+          var url = OCLCurl + '/search/bibs-retained-holdings?oclcNumber=' + oclc + '&spProgram=' + SPP ;
+        else     
+          var url = OCLCurl + 'retained-holdings?oclcNumber=' + oclc + '&spProgram=' + SPP ;
       var response = UrlFetchApp.fetch(url, {
         headers: {
            Authorization: 'Bearer ' + apiService.getAccessToken()

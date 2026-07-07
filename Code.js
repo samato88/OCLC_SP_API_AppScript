@@ -103,7 +103,7 @@ function startLookup(form) {
       if (form.apitype == "discovery") {
         apiService = getDiscoveryApiService(form.apitype); 
       } else if (form.apitype == "metadata") {
-        apiService = getDiscoveryApiService(form.apitype); 
+        apiService = getMetadataApiService(form.apitype); 
       }
 
       if (form.apitype == "discovery") {
@@ -242,7 +242,7 @@ if (startingRow < 2) {
         
           // check here which systems to check and do it!
         if (form.worldcatretentions) {  // this is the checkbox for WC retentions 
-          let [numbSPPHoldings, retainedBY, currentOCLC] = getSPPHoldings(oclc, SPP) ;
+          let [numbSPPHoldings, retainedBY, currentOCLC] = getSPPHoldings(oclc, SPP, form.apitype) ;
           // ui.alert(retainedBY);
 
           if (numbSPPHoldings > 999999) {
