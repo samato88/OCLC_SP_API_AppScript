@@ -27,7 +27,7 @@ Possible Enhancements:
  
 var HTTP_OPTIONS = {muteHttpExceptions: true}
 var apiService ;  // global used in multiple functions (actually that might not be true)
-var OCLCurl = 'https://americas.discovery.api.oclc.org/worldcat/search/v2/' ; // this is if discovery key - might need to set elsewhere
+var OCLCurl = 'https://americas.discovery.api.oclc.org/worldcat/search/v2/' ; // this is if discovery key - will need to update elsewhere
 var ui = SpreadsheetApp.getUi();   // global scope.
 var percentDone = "3" ; // used for progress bar - currently not working, using static 'working' bar
 
@@ -87,6 +87,7 @@ function getStoredAPISecret(apitype) {
 function startLookup(form) {
    "use strict" ;
    //ui.alert(form.apitype);
+   //ui.alert(form.apiKey)
    var apiKey = form.apiKey; //MAKE SURE THE OCLC API KEY HAS BEEN ENTERED IF NEEDED
    var apiSecret = form.apiSecret; //MAKE SURE THE OCLC API SECRET HAS BEEN ENTERED IF NEEDED
    PropertiesService.getUserProperties().setProperty('cancelscript', 'no'); // set to no, gets set to use if cancel in form hit
@@ -99,13 +100,16 @@ function startLookup(form) {
          ui.alert("OCLC API Secret is Required for WorldCat lookups");
          return;
        }
-      
+      // get the proper token
       if (form.apitype == "discovery") {
         apiService = getDiscoveryApiService(form.apitype); 
       } else if (form.apitype == "metadata") {
         apiService = getMetadataApiService(form.apitype); 
+        //Logger.log("apiService:")
+        //Logger.log(JSON.stringify(apiService, null, 2)); 
+        //Logger.log("hasService: " + apiService.hasAccess)
       }
-
+      // save the proper token
       if (form.apitype == "discovery") {
          //Logger.log("setting API Key " + apiKey)
          PropertiesService.getUserProperties().setProperty('apiKey', apiKey);
@@ -117,7 +121,8 @@ function startLookup(form) {
       }
 
        if (!apiService.hasAccess()) {
-         ui.alert("Invalid API Key or Secret.  Please re-enter or uncheck 'Retentions in OCLC' box") ;
+         //ui.alert(apiService.hasAccess)
+         ui.alert("Invalid API Key or Secret. Please re-enter or uncheck 'Retentions in OCLC' box") ;
          return
        } 
    } // end check for key and secret and is authorized
@@ -187,10 +192,12 @@ if (startingRow < 2) {
     } // end if staringRow not null 
 
 // Check for data in columns where output will be, alert if anything will be overwritten
-  if (form.worldcatretentions) { columnsToCheck.push("B", "C","D") } 
+  if (form.worldcatretentions) { columnsToCheck.push("C", "D") } 
+  if (form.WCHoldings) { columnsToCheck.push("B", "G", "H", "K") } 
   if (form.hathi) { columnsToCheck.push("E", "I","J")  }
   if (form.ia){ columnsToCheck.push("F") }
-  if (checkForData(dataSheet, columnsToCheck, startingRow, lastRow)) {
+
+  if (checkForData(dataSheet, columnsToCheck.sort(), startingRow, lastRow)) {
        var messageColumns = columnsToCheck.slice(0, -1).join(', ')+' and/or '+columnsToCheck.slice(-1);
        var response = ui.alert("There is data at or below row " + startingRow + " in column(s):\n\n" + messageColumns + "\n\nthat may be overwritten. Continue?", ui.ButtonSet.YES_NO);
         if (response === ui.Button.NO) { // https://code.luasoftware.com/tutorials/google-apps-script/google-apps-script-confirm-dialog/
@@ -216,7 +223,10 @@ if (startingRow < 2) {
 
       var oclcCell = oclcsRange.getCell(x,1);
       var merged = "" ;
-      var htid = "" ;   
+      var htid = "" ; 
+      var holdings = "" ;
+      var currentOCLC = "" ;
+      var wctitle = "" ;
 
       percentDone = parseInt((x/numRows) * 100);
       PropertiesService.getUserProperties().setProperty('percentDone', percentDone);
@@ -241,10 +251,9 @@ if (startingRow < 2) {
           oclc = parseInt(oclc, 10); // trim leading zeros (will round any decimals - should not be any anyways.)
         
           // check here which systems to check and do it!
-        if (form.worldcatretentions) {  // this is the checkbox for WC retentions 
-          let [numbSPPHoldings, retainedBY, currentOCLC] = getSPPHoldings(oclc, SPP, form.apitype) ;
-          // ui.alert(retainedBY);
-
+        if (form.worldcatretentions) {  // this is the checkbox for shared print retentions in OCLC
+          let [numbSPPHoldings, retainedBY] = getSPPHoldings(oclc, SPP, form.apitype) ;
+          //ui.alert(numbSPPHoldings);
           if (numbSPPHoldings > 999999) {
             sppColumn[x-1] = "" // API returned wacky number for holdings if invalid OCLC, this appears fixed now
             currentOCLCColumn[x-1] = "Invalid OCN"; 
@@ -256,30 +265,30 @@ if (startingRow < 2) {
             sppColumn[x-1] = numbSPPHoldings //array for updating sheet; x is 1, array index starts at 0
             retainersColumn[x-1] = "";
           }// end else ifs for holdings > 999999
+        } // end form.worldcatretentions   
 
-          if (form.WCData || form.WCHoldings) {
-            // SHOULD CHECK 'currentOCLC' for validity and use that when valid
-            // overwrite currentOCLC cuz above leaves out current if retained is 0
-            [usHoldingsColumn[x-1], worldcatTitleColumn[x-1] , currentOCLC, merged] = getWorldCatHoldings(oclc,form.WCHoldingsType) ;
+        if (form.WCHoldings) { // 
+            // getWorldCatHoldings    returns [holdingsCount, CurrentOCN, otitle, mergedOCLC];
+            // [199.0, 54321, Mental retardation; approaches to institutional change, [1087145432]]
+            [holdings, currentOCLC, wctitle, merged] = getWorldCatHoldings(oclc,form.WCHoldingsType) ; // wcholdings type is same or any edition
             // check if usHoldings came back as 'invalid oclc'
-            if (usHoldingsColumn[x-1] == 'invalid oclc') {
-              currentOCLC = "Invalid OCN";
+            if (holdings == 'invalid oclc') { // value set/returned from OCLC.gs
+              currentOCLCColumn[x-1]  = "Invalid OCN";
               usHoldingsColumn[x-1] = "";
+              mergedOCLCColumn[x-1] = "";
+              worldcatTitleColumn[x-1] = "";
               sppColumn[x-1] = "" ; // this is 0 from getSPPHoldings by virtue of API reporting 0 not ocn error
-            } // end if usHoldings is invalid oclc
+              } // end if usHoldings is invalid oclc
+            else {
+              //Logger.log("HOLDINGS:" + holdings);
+              usHoldingsColumn[x-1] = holdings;
+              currentOCLCColumn[x-1] = '=hyperlink("https://worldcat.org/oclc/' + currentOCLC +  '","' + currentOCLC + '")'; 
+              worldcatTitleColumn[x-1] = wctitle;
+              mergedOCLCColumn[x-1] = String(merged); // I don't think you need to IF this as OCLC.gs will return "" - does that suffice?
+            }
+
           } // end if WCData or WCHoldings
 
-          if (merged) {
-              mergedOCLCColumn[x-1] = String(merged);
-          } // end if merged
-          
-          if (currentOCLC == "Invalid OCN") {
-            currentOCLCColumn[x-1] =  currentOCLC; 
-          } else {
-            currentOCLCColumn[x-1] = '=hyperlink("https://worldcat.org/oclc/' + currentOCLC +  '","' + currentOCLC + '")'; 
-          } // end if currentOCLC is 'Invalid OCN'
-        } // end form.worldcatretentions   
-       
         if (form.hathi) { 
           var [hathiHoldings, htid, htitle] = getHathiHoldingsMerged(oclc, merged) ;
           //ui.alert("row (index starts at 0): " + String(x))
@@ -316,7 +325,7 @@ function getApiService(apitype) {  //https://github.com/gsuitedevs/apps-script-o
                             //https://github.com/gsuitedevs/apps-script-oauth2
 
   if (apitype == "metadata") {
-    OCLCurl = "https://metadata.api.oclc.org/worldcat";
+    OCLCurl = "https://metadata.api.oclc.org/worldcat/search/";
     scope = "WorldCatMetadataAPI"
     myKey = PropertiesService.getUserProperties().getProperty('mapiKey')
     mySecret = PropertiesService.getUserProperties().getProperty('mapiSecret')  
@@ -329,7 +338,7 @@ function getApiService(apitype) {  //https://github.com/gsuitedevs/apps-script-o
   
   //myKey = 'testingForFailure'
   //mySecret = 'testingForFailure'
-  Logger.log(PropertiesService.getUserProperties().getKeys());
+  //Logger.log(PropertiesService.getUserProperties().getKeys());
 
 // this works but will use the wrong persisted token based if switching between metadata and discovery apis
  return OAuth2.createService('WorldCat Discovery API')
@@ -367,7 +376,7 @@ function getDiscoveryApiService() {  //https://github.com/gsuitedevs/apps-script
  
   //myKey = 'testingForFailure'
   //mySecret = 'testingForFailure'
-  Logger.log(PropertiesService.getUserProperties().getKeys());
+  //Logger.log(PropertiesService.getUserProperties().getKeys());
 
   return OAuth2.createService('WorldCat Discovery API')
       .setPropertyStore(PropertiesService.getUserProperties()) // use cache as per advice in https://github.com/gsuitedevs/apps-script-oauth2
@@ -389,14 +398,14 @@ function getDiscoveryApiService() {  //https://github.com/gsuitedevs/apps-script
 //===================================================================================================
 function getMetadataApiService() {  //https://github.com/gsuitedevs/apps-script-oauth2/blob/master/samples/TwitterAppOnly.gs
                             //https://github.com/gsuitedevs/apps-script-oauth2
-    OCLCurl = "https://metadata.api.oclc.org/worldcat";
+    OCLCurl = "https://metadata.api.oclc.org/worldcat/search/";
     scope = "WorldCatMetadataAPI"
     myKey = PropertiesService.getUserProperties().getProperty('mapiKey')
     mySecret = PropertiesService.getUserProperties().getProperty('mapiSecret')  
    
   //myKey = 'testingForFailure'
   //mySecret = 'testingForFailure'
-  Logger.log(PropertiesService.getUserProperties().getKeys());
+  //Logger.log(PropertiesService.getUserProperties().getKeys());
 
  return OAuth2.createService('WorldCat Metadata API')
       .setPropertyStore(PropertiesService.getUserProperties()) // use cache as per advice in https://github.com/gsuitedevs/apps-script-oauth2
