@@ -17,11 +17,11 @@ function updateSheet(form, startingRow, numRows, dataSheet, hathiColumn,hathiIdC
       updateSheetColumn(startingRow, numRows, retainersColumn,   "D", dataSheet) ; 
       updateSheetColumn(startingRow, numRows, currentOCLCColumn, "B", dataSheet) ; 
       if (form.WCHoldings) {
+        updateSheetColumn(startingRow, numRows, currentOCLCColumn, "B", dataSheet) ; // have B in two places as WCHoldings might have data .retentions doesn't of 0
         updateSheetColumn(startingRow, numRows, usHoldingsColumn, "G", dataSheet) ;
-      }
-      if (form.WCData) { 
         updateSheetColumn(startingRow, numRows, mergedOCLCColumn, "H", dataSheet) ;
-        updateSheetColumn(startingRow, numRows, worldcatTitleColumn, "K", dataSheet) ; }
+        updateSheetColumn(startingRow, numRows, worldcatTitleColumn, "K", dataSheet) ; 
+      }
     } // end if form.worldcatretentions
   
     dataSheet.getRange("B1:K1").setValues(columnHeaders); // set column headers
