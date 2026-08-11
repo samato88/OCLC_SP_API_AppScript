@@ -2,41 +2,42 @@ function updateSheet(form, startingRow, numRows, dataSheet, hathiColumn,hathiIdC
   // update sheet, would be faster to do as a multidimensional array
   try {
     var lock = LockService.getScriptLock();
-    try { 
     lock.tryLock(30000)  //This method has no effect if the lock has already been acquired.https://developers.google.com/apps-script/reference/lock/lock
+    try { 
+        if (form.hathi) {
+          updateSheetColumn(startingRow, numRows, hathiColumn, "E", dataSheet) ; 
+          updateSheetColumn(startingRow, numRows, hathiIdColumn, "I", dataSheet) ; 
+          updateSheetColumn(startingRow, numRows, hathiTitleColumn, "J", dataSheet) ; 
+          }
+        if (form.ia)   {updateSheetColumn(startingRow, numRows, iaColumn, "F", dataSheet) ;  
+          }
 
-    if (form.hathi) {
-      updateSheetColumn(startingRow, numRows, hathiColumn, "E", dataSheet) ; 
-      updateSheetColumn(startingRow, numRows, hathiIdColumn, "I", dataSheet) ; 
-      updateSheetColumn(startingRow, numRows, hathiTitleColumn, "J", dataSheet) ; 
-    }
-    if (form.ia)   {updateSheetColumn(startingRow, numRows, iaColumn, "F", dataSheet) ; }
-
-  if (form.worldcatretentions) { // this is the checkbox for SPP
-      updateSheetColumn(startingRow, numRows, sppColumn,        "C", dataSheet) ; 
-      updateSheetColumn(startingRow, numRows, retainersColumn,   "D", dataSheet) ; 
-      updateSheetColumn(startingRow, numRows, currentOCLCColumn, "B", dataSheet) ; 
-      if (form.WCHoldings) {
-        updateSheetColumn(startingRow, numRows, currentOCLCColumn, "B", dataSheet) ; // have B in two places as WCHoldings might have data .retentions doesn't of 0
-        updateSheetColumn(startingRow, numRows, usHoldingsColumn, "G", dataSheet) ;
-        updateSheetColumn(startingRow, numRows, mergedOCLCColumn, "H", dataSheet) ;
-        updateSheetColumn(startingRow, numRows, worldcatTitleColumn, "K", dataSheet) ; 
-      }
-    } // end if form.worldcatretentions
+        if (form.worldcatretentions) { // this is the checkbox for SPP
+          updateSheetColumn(startingRow, numRows, sppColumn,        "C", dataSheet) ; 
+          updateSheetColumn(startingRow, numRows, retainersColumn,   "D", dataSheet) ; 
+          //updateSheetColumn(startingRow, numRows, currentOCLCColumn, "B", dataSheet) ; 
+          if (form.WCHoldings) {
+            updateSheetColumn(startingRow, numRows, currentOCLCColumn, "B", dataSheet) ; // have B in two places as WCHoldings might have data .retentions doesn't of 0
+            updateSheetColumn(startingRow, numRows, usHoldingsColumn, "G", dataSheet) ;
+            updateSheetColumn(startingRow, numRows, mergedOCLCColumn, "H", dataSheet) ;
+            updateSheetColumn(startingRow, numRows, worldcatTitleColumn, "K", dataSheet) ; 
+          } // end if WCHoldings additional info
+        } // end if form.worldcatretentions
   
-    dataSheet.getRange("B1:K1").setValues(columnHeaders); // set column headers
-    dataSheet.getRange("B1:K1").setFontWeight("bold");
-    dataSheet.getRange("B1:K1").setWrapStrategy(SpreadsheetApp.WrapStrategy.WRAP);
+        dataSheet.getRange("B1:K1").setValues(columnHeaders); // set column headers
+        dataSheet.getRange("B1:K1").setFontWeight("bold");
+        dataSheet.getRange("B1:K1").setWrapStrategy(SpreadsheetApp.WrapStrategy.WRAP);
 
-
-    lock.releaseLock();
-    } catch {
-          ui.alert("Failed to sheet lock - reload sheet and try again.") // not sure this is a good idea
+      } catch (e) {
+          ui.alert("Failed to update - reload sheet and try again.") // not sure this is a good idea
+          Logger.log(e);
           return ;
-    }
+      }
+    lock.releaseLock();
   } // end try getting a lock and updating sheet
-  catch { // catch failed lock
+  catch (e){ // catch failed lock
     ui.alert("Failed to lock sheet - reload sheet and try again.") // slightly different error message for debugging where failed
+    Logger.log(e);
     return ;
   }
 
